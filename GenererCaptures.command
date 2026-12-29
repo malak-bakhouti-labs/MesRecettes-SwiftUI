@@ -19,10 +19,12 @@ if ! command -v python3 >/dev/null 2>&1; then
 fi
 
 echo "Sélection d'un simulateur iPhone disponible..."
+SDK_VERSION="$(xcrun --sdk iphonesimulator --show-sdk-version)"
 DEVICES="$(xcrun simctl list devices available -j)"
 UDID="$(printf '%s' "$DEVICES" | python3 -c '
 import json, re, sys
 devices = json.load(sys.stdin).get("devices", {})
+sdk = tuple(int(n) for n in re.findall(r"\d+", sys.argv[1]))
 candidates = []
 for runtime, items in devices.items():
     if "SimRuntime.iOS-" not in runtime:
@@ -31,17 +33,17 @@ for runtime, items in devices.items():
     for d in items:
         if "iPhone" not in d.get("name","") or not d.get("isAvailable",True):
             continue
-        if version < (16,):
+        if version < (16,) or version[0] != sdk[0]:
             continue
         name = d["name"]
         # Grand écran préféré pour laisser tous les éléments visibles.
-        priority = ("Pro Max" in name or "Plus" in name, d.get("state")=="Booted", version)
+        priority = ("Pro Max" in name or "Plus" in name, version[:2] == sdk[:2], d.get("state")=="Booted", version)
         candidates.append((priority, d["udid"]))
 if candidates:
     print(max(candidates)[1])
-')"
+' "$SDK_VERSION")"
 if [[ -z "$UDID" ]]; then
-  echo "Aucun simulateur iPhone iOS 16+ disponible."
+  echo "Aucun simulateur iPhone compatible avec le SDK $SDK_VERSION disponible."
   echo "Installez un runtime iOS dans Xcode > Settings > Platforms/Components, puis réessayez."
   exit 1
 fi
