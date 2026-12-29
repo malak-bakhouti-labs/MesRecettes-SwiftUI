@@ -17,7 +17,7 @@ jobs:
   capture:
     name: Exécuter le test SwiftUI sur iPhone
     runs-on: ${{ inputs.runner }}
-    timeout-minutes: 22
+    timeout-minutes: 40
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4

@@ -62,6 +62,9 @@ if [[ -z "${CI:-}" ]]; then open -a Simulator || true; fi
 
 echo "Compilation et scénario de test : liste, recherche, détail, favori."
 echo "Cela peut prendre plusieurs minutes la première fois."
+python3 "$ROOT/capturer_simulateur.py" "$UDID" "$PNG" &
+CAPTURE_PID=$!
+trap 'kill "$CAPTURE_PID" 2>/dev/null || true' EXIT
 set +e
 xcodebuild \
   -project "$ROOT/MesRecettes.xcodeproj" \
@@ -75,14 +78,20 @@ xcodebuild \
   CODE_SIGNING_ALLOWED=NO test 2>&1 | tee "$LOG"
 TEST_STATUS=${PIPESTATUS[0]}
 set -e
+kill "$CAPTURE_PID" 2>/dev/null || true
+wait "$CAPTURE_PID" 2>/dev/null || true
+trap - EXIT
 
 if [[ ! -d "$RESULT" ]]; then
   echo "Aucun résultat Xcode disponible. Consultez le journal : $LOG"
   exit 1
 fi
 
-echo "Export des captures réellement enregistrées pendant le test..."
-if xcrun xcresulttool export attachments --path "$RESULT" --output-path "$ATTACHMENTS"; then
+echo "Vérification des captures réellement enregistrées pendant le test..."
+if [[ -s "$PNG/01-RecipeList.png" && -s "$PNG/02-Search.png" && -s "$PNG/03-RecipeDetail.png" && -s "$PNG/04-FavoriteToggle.png" ]]; then
+  EXPORT_STATUS=0
+  echo "Les quatre captures simctl sont disponibles."
+elif xcrun xcresulttool export attachments --path "$RESULT" --output-path "$ATTACHMENTS"; then
   set +e
   python3 "$ROOT/extraire_captures.py" "$ATTACHMENTS" "$PNG"
   EXPORT_STATUS=$?
